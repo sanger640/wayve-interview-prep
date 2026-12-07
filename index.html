@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Wayve Labs MEGA — Daily Interview Prep Hub</title>
+<style>
+  :root {
+    --bg: #090d14;
+    --panel: #111827;
+    --panel-2: #161f30;
+    --border: #243047;
+    --ink: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #2dd4bf;
+    --accent-dim: rgba(45, 212, 191, 0.14);
+    --blue: #60a5fa;
+    --warn: #fbbf24;
+    --good: #4ade80;
+    --bad: #f87171;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    line-height: 1.55;
+    min-height: 100vh;
+  }
+
+  /* Header */
+  header {
+    position: sticky; top: 0; z-index: 50;
+    background: rgba(9, 13, 20, 0.92);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+  }
+  .header-inner {
+    max-width: 1220px; margin: 0 auto; padding: 12px 20px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+  .brand h1 { font-size: 16px; font-weight: 800; letter-spacing: -0.01em; }
+  .brand span { font-size: 12px; color: var(--muted); font-weight: 500; }
+
+  nav { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tab-btn {
+    background: transparent; color: var(--muted); border: 1px solid transparent;
+    padding: 7px 13px; border-radius: 8px; font-size: 13px; font-weight: 600;
+    cursor: pointer; transition: 0.15s; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .tab-btn:hover { color: var(--ink); background: var(--panel); }
+  .tab-btn.active { color: #042f2e; background: var(--accent); border-color: var(--accent); }
+  .tab-btn.slides-link { border: 1px solid rgba(45,212,191,0.45); color: var(--accent); background: var(--accent-dim); }
+  .tab-btn.slides-link:hover { background: var(--accent); color: #042f2e; }
+
+  /* Main Container */
+  main { max-width: 1220px; margin: 0 auto; padding: 24px 20px 64px; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Grids & Cards */
+  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 20px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 18px; margin-bottom: 20px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 18px 20px;
+  }
+  .card h2 { font-size: 16px; font-weight: 700; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .card h3 { font-size: 14px; font-weight: 700; color: var(--accent); margin-bottom: 6px; }
+  .card p { font-size: 13.5px; color: #cbd5e1; }
+  .stat .big { font-size: 28px; font-weight: 800; color: var(--accent); line-height: 1.1; }
+  .stat .lbl { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  /* Buttons & Pills */
+  .btn {
+    background: var(--panel-2); color: var(--ink); border: 1px solid var(--border);
+    padding: 7px 13px; border-radius: 8px; font-size: 12.5px; font-weight: 600;
+    cursor: pointer; transition: 0.15s;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.primary { background: var(--accent); color: #042f2e; border-color: var(--accent); }
+  .btn.primary:hover { filter: brightness(1.08); color: #042f2e; }
+  .btn.good { background: rgba(74, 222, 128, 0.14); color: var(--good); border-color: rgba(74, 222, 128, 0.4); }
+  .pill {
+    font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px;
+    background: var(--panel-2); color: var(--muted); border: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .pill.core { color: var(--blue); border-color: rgba(96,165,250,0.4); background: rgba(96,165,250,0.1); }
+  .pill.inter { color: var(--warn); border-color: rgba(251,191,36,0.4); background: rgba(251,191,36,0.1); }
+  .pill.rob { color: var(--accent); border-color: rgba(45,212,191,0.4); background: var(--accent-dim); }
+  .pill.done { color: var(--good); border-color: rgba(74,222,128,0.4); background: rgba(74,222,128,0.12); }
+
+  /* Progress bar */
+  .pbar { height: 7px; background: #1e293b; border-radius: 999px; overflow: hidden; margin-top: 8px; }
+  .pbar > div { height: 100%; background: linear-gradient(90deg, var(--accent), var(--blue)); transition: width 0.25s; }
+
+  /* Checklist */
+  .chk-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+  .chk-item {
+    display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px;
+    padding: 8px 10px; border-radius: 8px; background: var(--panel-2); border: 1px solid transparent;
+    cursor: pointer; transition: 0.12s;
+  }
+  .chk-item:hover { border-color: var(--border); }
+  .chk-item input { margin-top: 3px; accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; }
+  .chk-item.checked span { text-decoration: line-through; color: var(--muted); }
+
+  /* Code & Scratchpad */
+  pre {
+    background: #06090f; border: 1px solid #1e293b; border-radius: 10px;
+    padding: 14px 16px; overflow-x: auto; font-family: var(--mono);
+    font-size: 12.5px; line-height: 1.55; color: #e2e8f0; margin: 10px 0;
+  }
+  textarea {
+    width: 100%; min-height: 92px; background: #0a0f18; color: var(--ink);
+    border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
+    font-family: var(--sans); font-size: 13px; resize: vertical; margin-top: 6px;
+  }
+  textarea:focus { outline: none; border-color: var(--accent); }
+
+  /* Split layout for PyTorch & SD */
+  .split { display: grid; grid-template-columns: 290px 1fr; gap: 18px; align-items: start; }
+  @media (max-width: 860px) { .split { grid-template-columns: 1fr; } }
+  .list-nav { display: flex; flex-direction: column; gap: 7px; }
+  .list-item {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 12px; cursor: pointer; transition: 0.14s; text-align: left; color: var(--ink);
+  }
+  .list-item:hover { border-color: #3b4f73; }
+  .list-item.active { border-color: var(--accent); background: #12232c; }
+  .list-item .lt { font-size: 13px; font-weight: 700; line-height: 1.3; margin-bottom: 4px; }
+  .list-item .lm { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--muted); }
+
+  /* Reveal / Accordion */
+  .reveal-box {
+    background: #0d1524; border: 1px solid #1e293b; border-left: 3px solid var(--accent);
+    border-radius: 8px; padding: 12px 14px; margin-top: 10px; font-size: 13.5px; color: #cbd5e1;
+  }
+  .hidden { display: none !important; }
+
+  /* Timer Bar */
+  .timer-bar {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 8px 12px; margin-bottom: 14px;
+  }
+  .timer-val { font-family: var(--mono); font-size: 18px; font-weight: 800; color: var(--accent); min-width: 64px; }
+
+  /* Q&A Cards */
+  .qa-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 11px;
+    padding: 15px 18px; margin-bottom: 12px;
+  }
+  .qa-q { font-size: 14.5px; font-weight: 700; color: var(--ink); margin-bottom: 8px; }
+  .qa-a { font-size: 13.5px; color: #cbd5e1; line-height: 1.6; border-top: 1px solid #1e293b; padding-top: 10px; margin-top: 10px; }
+
+  .banner {
+    background: linear-gradient(135deg, #0f2933 0%, #111c33 100%);
+    border: 1px solid rgba(45,212,191,0.35); border-radius: 12px;
+    padding: 18px 22px; margin-bottom: 20px; display: flex; flex-wrap: wrap;
+    align-items: center; justify-content: space-between; gap: 14px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <div class="dot"></div>
+      <div>
+        <h1>Wayve Labs · MEGA Interview Prep</h1>
+        <span>Alikasim Budhwani · Daily Practice Hub (Dec → Jan)</span>
+      </div>
+    </div>
+    <nav>
+      <button class="tab-btn active" onclick="switchTab('hub', this)">Daily Hub</button>
+      <button class="tab-btn" onclick="switchTab('alex', this)">1. Alex Toshev</button>
+      <button class="tab-btn" onclick="switchTab('pytorch', this)">2. PyTorch Gym</button>
+      <button class="tab-btn" onclick="switchTab('sysdesign', this)">3. Robotics Design</button>
+      <button class="tab-btn" onclick="switchTab('research', this)">4. Research Deep Dive</button>
+      <a class="tab-btn slides-link" href="slides.html" target="_blank">Open Slides ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+  <!-- TAB 1: DAILY HUB -->
+  <section id="tab-hub" class="tab-panel active">
+    <div class="banner">
+      <div>
+        <div style="font-size:12px; font-weight:700; color:var(--accent); text-transform:uppercase; letter-spacing:0.07em;">You've Got This</div>
+        <h2 style="font-size:20px; margin:3px 0;">4–6 Weeks to January Loops · Every Round Matches Your Real Work</h2>
+        <p style="font-size:13.5px; color:#cbd5e1; max-width:720px;">
+          45 minutes a day beats cramming. Log one session daily: <strong>1 PyTorch bug drill</strong> + <strong>1 System Design or Research Q&amp;A</strong>.
+        </p>
+      </div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button class="btn primary" onclick="startDailySession()">Launch Today's 45-Min Drill</button>
+        <a class="btn" href="slides.html" target="_blank" style="text-decoration:none;">Present Research Slides ↗</a>
+      </div>
+    </div>
+
+    <div class="grid-4">
+      <div class="card stat">
+        <div class="big" id="statStreak">0 days</div>
+        <div class="lbl">Practice sessions logged</div>
+        <button class="btn" style="margin-top:10px; width:100%;" onclick="logTodaySession()">+ Log Today's Session</button>
+      </div>
+      <div class="card stat">
+        <div class="big" id="statPT">0 / 12</div>
+        <div class="lbl">PyTorch debugging drills mastered</div>
+        <div class="pbar"><div id="barPT" style="width:0%"></div></div>
+      </div>
+      <div class="card stat">
+        <div class="big" id="statQA">0 / 12</div>
+        <div class="lbl">Research Deep Dive Q&amp;As confident</div>
+        <div class="pbar"><div id="barQA" style="width:0%"></div></div>
+      </div>
+      <div class="card stat">
+        <div class="big" id="statRoad">0 / 16</div>
+        <div class="lbl">4-week roadmap milestones done</div>
+        <div class="pbar"><div id="barRoad" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <div id="dailyCard" class="card hidden" style="margin-bottom:20px; border-color:var(--accent);">
+      <h2>Today's 45-Minute Practice Prescription <button class="btn" onclick="startDailySession()">Shuffle</button></h2>
+      <div id="dailyContent" class="grid-2" style="margin-bottom:0;"></div>
+    </div>
+
+    <div class="grid-2" id="roadmapGrid"></div>
+  </section>
+
+  <!-- TAB 2: ALEX TOSHEV CALL -->
+  <section id="tab-alex" class="tab-panel">
+    <div class="grid-2">
+      <div class="card">
+        <h2>Who You're Talking To: Alex Toshev</h2>
+        <p style="margin-bottom:10px;">
+          <strong>Research Director at Wayve Labs</strong> (leading the Sunnyvale robotics manipulation foundation model team under MEGA).
+        </p>
+        <ul style="padding-left:18px; font-size:13.5px; color:#cbd5e1; display:flex; flex-direction:column; gap:6px;">
+          <li><strong>Background:</strong> Co-led <strong>MM1</strong> &amp; generalist agents at Apple; 10+ yrs at Google including 6 yrs in Google Robotics co-leading <strong>SayCan</strong>.</li>
+          <li><strong>What he values:</strong> Research taste, real-world manipulation pragmatism (what breaks on actual robots), clean experimental discipline, and scaling embodied intelligence.</li>
+          <li><strong>Tone:</strong> Conversational, high-level technical, mutual fit—not a gotcha exam.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h2>Your 60-Second Opening Pitch</h2>
+        <p style="background:#0a101b; border-left:3px solid var(--accent); padding:12px 14px; border-radius:6px; font-size:13.5px; color:#e2e8f0;">
+          "I'm a Robotics Engineer at Autonomique in Menlo Park and finishing my MASc at Waterloo. In production, I train and deploy ACT and Diffusion Policy on a dual-arm humanoid for a Tier-1 auto supplier—hitting 96% insertion success at 50 Hz on Jetson Orin—and architected our robot-agnostic stack and VR teleop pipeline. In my thesis, I built a zero-label play-trained safety filter ('Second Thoughts', submitted to RSS 2027) and just replaced simulator rollouts with a coherent-flow world model, an imagination-trained critic, and a 1-camera point-cloud world model with 0.0008 viewpoint gap. I'm excited about MEGA because you're building the generalizable manipulation foundation layer that bridges both worlds."
+        </p>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>Likely Questions from Alex (Click to Practice)</h2>
+        <div id="alexQList"></div>
+      </div>
+      <div class="card">
+        <h2>Smart Questions to Ask Alex</h2>
+        <p style="margin-bottom:10px; color:var(--muted);">Pick 2–3 that feel most natural in the conversation:</p>
+        <ul class="chk-list" id="alexAskList"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: PYTORCH DEBUGGING GYM -->
+  <section id="tab-pytorch" class="tab-panel">
+    <div class="card" style="margin-bottom:18px; border-color:rgba(45,212,191,0.35);">
+      <h2>The 60-Second Wayve PyTorch Debugging Ritual (Say This Out Loud!)</h2>
+      <div class="grid-4" style="margin-bottom:0;">
+        <div><h3>1. Shapes &amp; Dtypes</h3><p>Print tensor shapes, dtypes, min/max, NaNs right before loss &amp; matmul. Catch silent broadcasting.</p></div>
+        <div><h3>2. Overfit 1 Batch</h3><p>Fix a single batch; loss must hit ~0. If it won't, suspect loss math, detached grads, or unregistered params.</p></div>
+        <div><h3>3. Inspect Gradients</h3><p>Check <code style="font-family:var(--mono)">param.grad</code> norms per layer. Look for None, 0, NaN, or missing <code style="font-family:var(--mono)">zero_grad()</code>.</p></div>
+        <div><h3>4. Train vs Eval</h3><p>Verify <code style="font-family:var(--mono)">model.eval()</code>, <code style="font-family:var(--mono)">no_grad()</code>, masks, normalization, and episode-level train/val splits.</p></div>
+      </div>
+    </div>
+
+    <div class="split">
+      <div class="list-nav" id="ptList"></div>
+      <div class="card" id="ptDetail"></div>
+    </div>
+  </section>
+
+  <!-- TAB 4: ROBOTICS SYSTEM DESIGN -->
+  <section id="tab-sysdesign" class="tab-panel">
+    <div class="card" style="margin-bottom:18px;">
+      <h2>5-Step Whiteboard Framework (45 Minutes)</h2>
+      <p>
+        <strong>(1) Clarify Requirements &amp; Latency/Safety Budgets</strong> (5 min) →
+        <strong>(2) Data, Calibration &amp; Sensors</strong> (8 min) →
+        <strong>(3) Policy &amp; Control Architecture</strong> (12 min) →
+        <strong>(4) Safety, Fallbacks &amp; Edge Cases</strong> (10 min) →
+        <strong>(5) Sim, Eval &amp; Fleet Iteration</strong> (10 min).
+      </p>
+    </div>
+    <div class="split">
+      <div class="list-nav" id="sdList"></div>
+      <div class="card" id="sdDetail"></div>
+    </div>
+  </section>
+
+  <!-- TAB 5: RESEARCH DEEP DIVE -->
+  <section id="tab-research" class="tab-panel">
+    <div class="banner">
+      <div>
+        <h2 style="font-size:19px; margin-bottom:4px;">Research Deep Dive Deck Ready (12 Slides + Speaker Notes + PDF Export)</h2>
+        <p style="font-size:13.5px; color:#cbd5e1;">Covers Stage 1 ("Second Thoughts" RSS 2027) + Stage 2 breakthroughs (<code style="font-family:var(--mono)">ExtKptFlowWM</code> 0.908 AUROC, <code style="font-family:var(--mono)">wm_critic_80k</code> 218/900 R=0.730, <code style="font-family:var(--mono)">icl_extkpt</code> p=0.0027, <code style="font-family:var(--mono)">PurePointCloudFlowWM</code> 0.838 AUROC / 0.0008 viewpoint gap).</p>
+      </div>
+      <a class="btn primary" href="slides.html" target="_blank" style="text-decoration:none;">Launch Slides (Press N for Notes) ↗</a>
+    </div>
+
+    <div id="qaList"></div>
+  </section>
+
+</main>
+
+<script src="data.js"></script>
+<script>
+  const STORE_KEY = 'wayve_mega_prep_v1';
+  const state = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
+  state.ptMastered = state.ptMastered || {};
+  state.qaConfident = state.qaConfident || {};
+  state.roadDone = state.roadDone || {};
+  state.alexAsk = state.alexAsk || {};
+  state.notes = state.notes || {};
+  state.sessions = state.sessions || [];
+
+  let activePT = 0;
+  let activeSD = 0;
+  let timerInterval = null;
+  let timerSeconds = 0;
+
+  function save() {
+    localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    updateStats();
+  }
+
+  function switchTab(id, btn) {
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.getElementById('tab-' + id).classList.add('active');
+    document.querySelectorAll('nav .tab-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    clearInterval(timerInterval);
+  }
+
+  function updateStats() {
+    const ptCount = Object.values(state.ptMastered).filter(Boolean).length;
+    const qaCount = Object.values(state.qaConfident).filter(Boolean).length;
+    const roadTotal = PREP_DATA.roadmap.reduce((s, w) => s + w.tasks.length, 0);
+    const roadCount = Object.values(state.roadDone).filter(Boolean).length;
+
+    document.getElementById('statStreak').textContent = `${state.sessions.length} ${state.sessions.length === 1 ? 'day' : 'days'}`;
+    document.getElementById('statPT').textContent = `${ptCount} / ${PREP_DATA.pytorchDrills.length}`;
+    document.getElementById('barPT').style.width = `${(ptCount / PREP_DATA.pytorchDrills.length) * 100}%`;
+    document.getElementById('statQA').textContent = `${qaCount} / ${PREP_DATA.researchQA.length}`;
+    document.getElementById('barQA').style.width = `${(qaCount / PREP_DATA.researchQA.length) * 100}%`;
+    document.getElementById('statRoad').textContent = `${roadCount} / ${roadTotal}`;
+    document.getElementById('barRoad').style.width = `${(roadCount / roadTotal) * 100}%`;
+  }
+
+  function logTodaySession() {
+    const today = new Date().toISOString().slice(0, 10);
+    if (!state.sessions.includes(today)) {
+      state.sessions.push(today);
+      save();
+      alert(`Logged practice session for ${today}! Keep the streak going.`);
+    } else {
+      alert(`You already logged today (${today})! Great work.`);
+    }
+  }
+
+  function startDailySession() {
+    const unmasteredPT = PREP_DATA.pytorchDrills.map((d, i) => ({ d, i })).filter(x => !state.ptMastered[x.d.id]);
+    const ptPick = (unmasteredPT.length ? unmasteredPT : PREP_DATA.pytorchDrills.map((d, i) => ({ d, i })))[Math.floor(Math.random() * (unmasteredPT.length || PREP_DATA.pytorchDrills.length))];
+    const sdPickIdx = Math.floor(Math.random() * PREP_DATA.systemDesigns.length);
+    const sdPick = PREP_DATA.systemDesigns[sdPickIdx];
+    const qaPick = PREP_DATA.researchQA[Math.floor(Math.random() * PREP_DATA.researchQA.length)];
+
+    const card = document.getElementById('dailyCard');
+    card.classList.remove('hidden');
+    document.getElementById('dailyContent').innerHTML = `
+      <div class="card" style="background:var(--panel-2)">
+        <h3>Part 1 (15 min) · PyTorch Debugging</h3>
+        <p style="margin-bottom:10px;"><strong>${ptPick.d.title}</strong> (${ptPick.d.topic})</p>
+        <button class="btn primary" onclick="jumpToPT(${ptPick.i})">Start Drill →</button>
+      </div>
+      <div class="card" style="background:var(--panel-2)">
+        <h3>Part 2 (30 min) · System Design + Research Q</h3>
+        <p style="margin-bottom:6px;"><strong>Design:</strong> ${sdPick.title}</p>
+        <p style="margin-bottom:10px; color:var(--muted);"><strong>Deep Dive Q:</strong> ${qaPick.q}</p>
+        <button class="btn" onclick="jumpToSD(${sdPickIdx})">Open Design Prompt →</button>
+      </div>
+    `;
+  }
+
+  function jumpToPT(i) {
+    activePT = i;
+    renderPT();
+    switchTab('pytorch', document.querySelectorAll('nav .tab-btn')[2]);
+  }
+  function jumpToSD(i) {
+    activeSD = i;
+    renderSD();
+    switchTab('sysdesign', document.querySelectorAll('nav .tab-btn')[3]);
+  }
+
+  /* Roadmap */
+  function renderRoadmap() {
+    const grid = document.getElementById('roadmapGrid');
+    grid.innerHTML = PREP_DATA.roadmap.map((w, wi) => `
+      <div class="card">
+        <h2><span>${w.week}</span><span class="pill rob">${w.focus}</span></h2>
+        <ul class="chk-list">
+          ${w.tasks.map((t, ti) => {
+            const key = `r_${wi}_${ti}`;
+            const chk = !!state.roadDone[key];
+            return `<li class="chk-item ${chk ? 'checked' : ''}" onclick="toggleRoad('${key}')">
+              <input type="checkbox" ${chk ? 'checked' : ''} onclick="event.stopPropagation(); toggleRoad('${key}')">
+              <span>${t}</span>
+            </li>`;
+          }).join('')}
+        </ul>
+      </div>
+    `).join('');
+  }
+  function toggleRoad(key) { state.roadDone[key] = !state.roadDone[key]; save(); renderRoadmap(); }
+
+  /* Alex Tab */
+  function renderAlex() {
+    document.getElementById('alexQList').innerHTML = PREP_DATA.alexQuestions.map((item, i) => `
+      <div class="qa-card" style="background:var(--panel-2)">
+        <div class="qa-q">${item.q}</div>
+        <button class="btn" onclick="document.getElementById('alexA_${i}').classList.toggle('hidden')">Show / Hide Talking Points</button>
+        <div id="alexA_${i}" class="qa-a hidden">${item.a}</div>
+      </div>
+    `).join('');
+
+    document.getElementById('alexAskList').innerHTML = PREP_DATA.questionsForAlex.map((q, i) => {
+      const key = `ask_${i}`;
+      const chk = !!state.alexAsk[key];
+      return `<li class="chk-item ${chk ? 'checked' : ''}" onclick="toggleAsk('${key}')">
+        <input type="checkbox" ${chk ? 'checked' : ''} onclick="event.stopPropagation(); toggleAsk('${key}')">
+        <span>${q}</span>
+      </li>`;
+    }).join('');
+  }
+  function toggleAsk(key) { state.alexAsk[key] = !state.alexAsk[key]; save(); renderAlex(); }
+
+  /* Timer Helper */
+  function startTimer(mins, elId) {
+    clearInterval(timerInterval);
+    timerSeconds = mins * 60;
+    const update = () => {
+      const m = String(Math.floor(timerSeconds / 60)).padStart(2, '0');
+      const s = String(timerSeconds % 60).padStart(2, '0');
+      const el = document.getElementById(elId);
+      if (el) el.textContent = `${m}:${s}`;
+      if (timerSeconds <= 0) clearInterval(timerInterval);
+      else timerSeconds--;
+    };
+    update();
+    timerInterval = setInterval(update, 1000);
+  }
+
+  /* PyTorch Gym */
+  function renderPT() {
+    const list = document.getElementById('ptList');
+    list.innerHTML = PREP_DATA.pytorchDrills.map((d, i) => {
+      const done = !!state.ptMastered[d.id];
+      const cls = d.level === 'Core' ? 'core' : d.level === 'Intermediate' ? 'inter' : 'rob';
+      return `<button class="list-item ${i === activePT ? 'active' : ''}" onclick="activePT=${i}; clearInterval(timerInterval); renderPT()">
+        <div class="lt">${i + 1}. ${d.title}</div>
+        <div class="lm"><span class="pill ${cls}">${d.level}</span>${done ? '<span class="pill done">Mastered ✓</span>' : `<span>${d.topic}</span>`}</div>
+      </button>`;
+    }).join('');
+
+    const d = PREP_DATA.pytorchDrills[activePT];
+    const done = !!state.ptMastered[d.id];
+    const noteKey = `pt_note_${d.id}`;
+    document.getElementById('ptDetail').innerHTML = `
+      <div class="timer-bar">
+        <span class="timer-val" id="ptTimer">15:00</span>
+        <button class="btn primary" onclick="startTimer(15, 'ptTimer')">Start 15-Min Drill</button>
+        <button class="btn" onclick="clearInterval(timerInterval)">Pause</button>
+        <div style="flex:1"></div>
+        <button class="btn ${done ? 'good' : ''}" onclick="togglePT('${d.id}')">${done ? 'Mastered ✓' : 'Mark Mastered'}</button>
+      </div>
+      <h2><span>${activePT + 1}. ${d.title}</span><span class="pill rob">${d.topic}</span></h2>
+      <p style="margin-bottom:8px;"><strong>Observed Symptom:</strong> ${d.symptom}</p>
+      <pre><code>${escapeHtml(d.code)}</code></pre>
+      <label style="font-size:12px; color:var(--muted); font-weight:600;">Your Diagnosis (write before peeking!):</label>
+      <textarea placeholder="What is the bug, why does it happen, and how would you verify & fix it?" oninput="saveNote('${noteKey}', this.value)">${escapeHtml(state.notes[noteKey] || '')}</textarea>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
+        <button class="btn" onclick="document.getElementById('ptH1').classList.toggle('hidden')">Hint 1</button>
+        <button class="btn" onclick="document.getElementById('ptH2').classList.toggle('hidden')">Hint 2</button>
+        <button class="btn primary" onclick="document.getElementById('ptSol').classList.toggle('hidden')">Reveal Bug &amp; Fix</button>
+      </div>
+      <div id="ptH1" class="reveal-box hidden"><strong>Hint 1:</strong> ${d.hints[0]}</div>
+      <div id="ptH2" class="reveal-box hidden"><strong>Hint 2:</strong> ${d.hints[1]}</div>
+      <div id="ptSol" class="reveal-box hidden">
+        <strong style="color:var(--accent);">Root Cause:</strong> ${d.explanation}
+        <pre style="margin-top:10px;"><code>${escapeHtml(d.fix)}</code></pre>
+      </div>
+    `;
+  }
+  function togglePT(id) { state.ptMastered[id] = !state.ptMastered[id]; save(); renderPT(); }
+
+  /* System Design */
+  function renderSD() {
+    const list = document.getElementById('sdList');
+    list.innerHTML = PREP_DATA.systemDesigns.map((s, i) => `
+      <button class="list-item ${i === activeSD ? 'active' : ''}" onclick="activeSD=${i}; clearInterval(timerInterval); renderSD()">
+        <div class="lt">${i + 1}. ${s.title}</div>
+        <div class="lm"><span class="pill rob">${s.tag}</span></div>
+      </button>
+    `).join('');
+
+    const s = PREP_DATA.systemDesigns[activeSD];
+    const noteKey = `sd_note_${s.id}`;
+    document.getElementById('sdDetail').innerHTML = `
+      <div class="timer-bar">
+        <span class="timer-val" id="sdTimer">45:00</span>
+        <button class="btn primary" onclick="startTimer(45, 'sdTimer')">Start 45-Min Whiteboard</button>
+        <button class="btn" onclick="clearInterval(timerInterval)">Pause</button>
+      </div>
+      <h2><span>${s.title}</span></h2>
+      <p style="background:#0a101b; border-left:3px solid var(--blue); padding:12px 14px; border-radius:6px; margin-bottom:14px;"><strong>Prompt:</strong> ${s.prompt}</p>
+      <label style="font-size:12px; color:var(--muted); font-weight:600;">Your Whiteboard Notes / Architecture Sketch:</label>
+      <textarea style="min-height:120px;" placeholder="1. Requirements & budgets...\n2. Sensors & data...\n3. Policy/control loop...\n4. Safety & fallbacks...\n5. Sim/eval..." oninput="saveNote('${noteKey}', this.value)">${escapeHtml(state.notes[noteKey] || '')}</textarea>
+      <div style="margin-top:12px;">
+        <button class="btn primary" onclick="document.getElementById('sdRubric').classList.toggle('hidden')">Show / Hide Reference Architecture &amp; Talking Points</button>
+      </div>
+      <div id="sdRubric" class="hidden" style="margin-top:14px; display:flex; flex-direction:column; gap:10px;">
+        ${s.rubric.map(r => `
+          <div class="reveal-box" style="margin-top:0;">
+            <strong style="color:var(--accent); display:block; margin-bottom:5px;">${r.step}</strong>
+            <ul style="padding-left:18px; display:flex; flex-direction:column; gap:4px;">
+              ${r.points.map(p => `<li>${p}</li>`).join('')}
+            </ul>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  /* Research Deep Dive Q&A */
+  function renderQA() {
+    document.getElementById('qaList').innerHTML = PREP_DATA.researchQA.map((item, i) => {
+      const key = `qa_${i}`;
+      const conf = !!state.qaConfident[key];
+      return `<div class="qa-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:6px;">
+          <span class="pill rob">${item.cat}</span>
+          <button class="btn ${conf ? 'good' : ''}" onclick="toggleQA('${key}')">${conf ? 'Confident ✓' : 'Mark Confident'}</button>
+        </div>
+        <div class="qa-q">${i + 1}. ${item.q}</div>
+        <button class="btn" onclick="document.getElementById('qaA_${i}').classList.toggle('hidden')">Reveal Model Answer</button>
+        <div id="qaA_${i}" class="qa-a hidden">${item.a}</div>
+      </div>`;
+    }).join('');
+  }
+  function toggleQA(key) { state.qaConfident[key] = !state.qaConfident[key]; save(); renderQA(); }
+
+  function saveNote(key, val) { state.notes[key] = val; localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+  function escapeHtml(str) {
+    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  // Initial render
+  renderRoadmap();
+  renderAlex();
+  renderPT();
+  renderSD();
+  renderQA();
+  updateStats();
+</script>
+</body>
+</html>

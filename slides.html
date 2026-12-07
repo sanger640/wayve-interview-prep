@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Second Thoughts — Research Deep Dive | Alikasim Budhwani</title>
+<style>
+  :root {
+    --bg: #0b0f17;
+    --slide-bg: #ffffff;
+    --ink: #0f172a;
+    --muted: #475569;
+    --soft: #f8fafc;
+    --border: #e2e8f0;
+    --accent: #0f766e;
+    --accent-2: #1d4ed8;
+    --accent-soft: #f0fdfa;
+    --warn: #b45309;
+    --warn-soft: #fffbeb;
+    --good: #15803d;
+    --good-soft: #f0fdf4;
+    --bad: #b91c1c;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    overflow: hidden;
+  }
+
+  /* Top Chrome */
+  .topbar {
+    position: fixed; top: 0; left: 0; right: 0; height: 48px;
+    background: rgba(11, 15, 23, 0.94);
+    border-bottom: 1px solid #1e293b;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 18px; z-index: 100; color: #e2e8f0; font-size: 13px;
+  }
+  .topbar .left { display: flex; align-items: center; gap: 14px; }
+  .topbar a { color: #5eead4; text-decoration: none; font-weight: 600; }
+  .topbar a:hover { text-decoration: underline; }
+  .topbar .controls { display: flex; align-items: center; gap: 8px; }
+  .btn {
+    background: #1e293b; color: #f8fafc; border: 1px solid #334155;
+    padding: 5px 11px; border-radius: 6px; font-size: 12px; font-weight: 500;
+    cursor: pointer; transition: 0.15s;
+  }
+  .btn:hover { background: #334155; }
+  .btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .counter { font-family: var(--mono); font-size: 12px; color: #94a3b8; min-width: 56px; text-align: center; }
+
+  /* Stage */
+  .stage {
+    position: fixed; top: 48px; left: 0; right: 0; bottom: 0;
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px;
+  }
+  .stage.with-notes { bottom: 156px; }
+
+  .slide {
+    display: none;
+    width: min(1240px, 100%);
+    aspect-ratio: 16 / 9;
+    max-height: 100%;
+    background: var(--slide-bg);
+    border-radius: 12px;
+    box-shadow: 0 24px 70px rgba(0,0,0,0.55);
+    padding: 36px 46px 32px;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+    position: relative;
+  }
+  .slide.active { display: flex; }
+
+  /* Slide Header / Footer */
+  .s-head {
+    display: flex; align-items: baseline; justify-content: space-between;
+    border-bottom: 2px solid var(--border); padding-bottom: 10px; margin-bottom: 14px;
+  }
+  .s-kicker {
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.08em; color: var(--accent); margin-bottom: 3px;
+  }
+  .s-title { font-size: 25px; font-weight: 800; color: var(--ink); letter-spacing: -0.02em; line-height: 1.15; }
+  .s-tag {
+    font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+    background: var(--accent-soft); color: var(--accent); border: 1px solid #99f6e4;
+    white-space: nowrap;
+  }
+  .s-body { flex: 1; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+  .s-foot {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 11px; color: #94a3b8; border-top: 1px solid #f1f5f9;
+    padding-top: 8px; margin-top: 10px;
+  }
+
+  /* Layouts */
+  .cols-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; flex: 1; min-height: 0; align-items: stretch; }
+  .cols-60-40 { display: grid; grid-template-columns: 1.35fr 1fr; gap: 22px; flex: 1; min-height: 0; align-items: stretch; }
+  .cols-40-60 { display: grid; grid-template-columns: 1fr 1.35fr; gap: 22px; flex: 1; min-height: 0; align-items: stretch; }
+  .cols-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .cols-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .cols-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+
+  /* Cards & Boxes */
+  .card {
+    background: var(--soft); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px 16px; display: flex; flex-direction: column; gap: 7px;
+  }
+  .card.accent { background: var(--accent-soft); border-color: #99f6e4; }
+  .card.good { background: var(--good-soft); border-color: #bbf7d0; }
+  .card.warn { background: var(--warn-soft); border-color: #fde68a; }
+  .card h3 { font-size: 14px; font-weight: 700; color: var(--ink); }
+  .card p, .card li { font-size: 13px; line-height: 1.45; color: #334155; }
+  .card ul { padding-left: 17px; display: flex; flex-direction: column; gap: 5px; }
+
+  /* Metrics */
+  .metric {
+    background: #fff; border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 14px; text-align: left;
+  }
+  .metric .val { font-size: 26px; font-weight: 800; color: var(--accent); letter-spacing: -0.02em; line-height: 1.1; }
+  .metric .lbl { font-size: 11.5px; color: var(--muted); margin-top: 4px; line-height: 1.3; }
+
+  /* Equations */
+  .eq {
+    font-family: "Times New Roman", Georgia, serif;
+    font-size: 14.5px; background: #fff; border-left: 3px solid var(--accent);
+    padding: 8px 12px; border-radius: 4px; color: var(--ink);
+    box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+  }
+  .mono { font-family: var(--mono); font-size: 12px; background: #f1f5f9; padding: 1px 5px; border-radius: 4px; color: #0f172a; }
+
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th {
+    text-align: left; padding: 7px 10px; background: #f1f5f9;
+    color: #334155; font-weight: 700; border-bottom: 2px solid #cbd5e1;
+  }
+  td { padding: 6.5px 10px; border-bottom: 1px solid #e2e8f0; color: #1e293b; }
+  tr.hl td { background: var(--accent-soft); font-weight: 700; }
+  .num { text-align: right; font-family: var(--mono); }
+  .delta { color: var(--good); font-weight: 700; }
+
+  /* Figures */
+  .figbox {
+    background: #fff; border: 1px solid var(--border); border-radius: 10px;
+    padding: 8px; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; min-height: 0; overflow: hidden;
+  }
+  .figbox img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 4px; }
+  .figcap { font-size: 11px; color: var(--muted); margin-top: 5px; text-align: center; line-height: 1.3; }
+
+  /* Title Slide Special */
+  .title-slide {
+    background: linear-gradient(135deg, #0b1320 0%, #112432 55%, #0f3d3e 100%);
+    color: #f8fafc; justify-content: center; gap: 22px; padding: 54px 64px;
+  }
+  .title-slide .pill {
+    display: inline-block; width: fit-content; font-size: 12px; font-weight: 700;
+    letter-spacing: 0.08em; text-transform: uppercase; color: #5eead4;
+    border: 1px solid rgba(94,234,212,0.4); background: rgba(15,118,110,0.22);
+    padding: 5px 12px; border-radius: 999px;
+  }
+  .title-slide h1 { font-size: 42px; font-weight: 800; line-height: 1.12; letter-spacing: -0.025em; max-width: 920px; }
+  .title-slide .sub { font-size: 19px; color: #cbd5e1; line-height: 1.45; max-width: 820px; }
+  .title-slide .meta {
+    display: flex; gap: 28px; margin-top: 14px; padding-top: 18px;
+    border-top: 1px solid rgba(255,255,255,0.16); font-size: 14px; color: #94a3b8;
+  }
+  .title-slide .meta strong { color: #f8fafc; display: block; font-size: 15px; margin-bottom: 2px; }
+
+  /* Speaker Notes Drawer */
+  .notes-drawer {
+    position: fixed; left: 0; right: 0; bottom: 0; height: 156px;
+    background: #0f172a; border-top: 2px solid #1e293b; color: #e2e8f0;
+    padding: 12px 24px; display: none; overflow-y: auto; z-index: 95;
+  }
+  .notes-drawer.open { display: block; }
+  .notes-drawer h4 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #5eead4; margin-bottom: 6px; }
+  .notes-drawer p { font-size: 13.5px; line-height: 1.5; color: #cbd5e1; max-width: 1100px; }
+
+  /* Grid Overview */
+  .grid-overlay {
+    position: fixed; inset: 48px 0 0 0; background: rgba(11,15,23,0.97);
+    z-index: 98; display: none; padding: 24px; overflow-y: auto;
+  }
+  .grid-overlay.open { display: block; }
+  .grid-list {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 14px; max-width: 1200px; margin: 0 auto;
+  }
+  .grid-item {
+    background: #1e293b; border: 1px solid #334155; border-radius: 10px;
+    padding: 14px; color: #f8fafc; cursor: pointer; transition: 0.15s;
+  }
+  .grid-item:hover { border-color: #5eead4; transform: translateY(-2px); }
+  .grid-item.current { border-color: #5eead4; background: #132a2e; }
+  .grid-item .gn { font-family: var(--mono); font-size: 11px; color: #5eead4; margin-bottom: 4px; }
+  .grid-item .gt { font-size: 14px; font-weight: 700; line-height: 1.3; }
+
+  /* Print / PDF Export */
+  @media print {
+    @page { size: 1280px 720px; margin: 0; }
+    html, body { background: #fff; overflow: visible; height: auto; }
+    .topbar, .notes-drawer, .grid-overlay { display: none !important; }
+    .stage { position: static; padding: 0; display: block; }
+    .slide {
+      display: flex !important;
+      width: 1280px; height: 720px;
+      border-radius: 0; box-shadow: none;
+      page-break-after: always; break-after: page;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="left">
+    <a href="index.html">← Wayve Prep Hub</a>
+    <span style="color:#64748b">|</span>
+    <strong>Research Deep Dive Slides — Second Thoughts (Stage 1 + Stage 2)</strong>
+  </div>
+  <div class="controls">
+    <button class="btn" onclick="prevSlide()">← Prev</button>
+    <span class="counter" id="counter">1 / 12</span>
+    <button class="btn" onclick="nextSlide()">Next →</button>
+    <button class="btn" id="notesBtn" onclick="toggleNotes()">Notes (N)</button>
+    <button class="btn" id="gridBtn" onclick="toggleGrid()">Overview (G)</button>
+    <button class="btn" onclick="window.print()">Export PDF</button>
+  </div>
+</div>
+
+<div class="stage" id="stage">
+
+  <!-- SLIDE 1: TITLE -->
+  <section class="slide title-slide active" data-title="Title: Second Thoughts (Stage 1 + Stage 2)" data-notes="Start with a calm 30-second framing: this is my MASc research at Waterloo, submitted as an RSS 2027 Stage 1 paper ('Second Thoughts') plus our live Stage 2 breakthroughs from this week replacing simulator rollouts with a learned flow-matching world model, a WM-trained critic, and a 1-camera point-cloud world model—all trained with zero failure labels.">
+    <div class="pill">Wayve Labs · MEGA Team · Research Deep Dive</div>
+    <h1>Second Thoughts: Play-Trained Safety Filters &amp; Learned World Models for Manipulation</h1>
+    <div class="sub">
+      From intuitive-physics imagination (RSS 2027 Stage 1) to zero-label coherent-flow world models,
+      imagination-trained critics, in-context physics, and 1-camera depth point clouds (Stage 2).
+    </div>
+    <div class="meta">
+      <div><strong>Alikasim Budhwani</strong>MASc Mechanical Engineering, University of Waterloo · Robotics Engineer, Autonomique</div>
+      <div><strong>Core Theme</strong>General-purpose, zero-label safety &amp; test-time physical imagination for unseen manipulation policies</div>
+    </div>
+  </section>
+
+  <!-- SLIDE 2: PROBLEM & CORE THESIS -->
+  <section class="slide" data-title="Problem & Core Hypothesis" data-notes="Anchor the problem concretely: modern BC/Diffusion/VLA policies often succeed at the task while causing irreversible side effects—toppling a neighbor or knocking an item off a shelf. Existing safety filters need task-specific values, human failure labels, or fallback controllers. Our key idea borrows from human intuitive physics (Battaglia 2013) + metacontrol (Hamrick 2017): separate WHEN to think (play-trained critic) from WHETHER a move is safe (worst-case noisy imagination), and minimally edit the task policy's own command.">
+    <div class="s-head">
+      <div>
+        <div class="s-kicker">01 · Motivation</div>
+        <div class="s-title">Why Manipulation Policies Need "Second Thoughts"</div>
+      </div>
+      <div class="s-tag">Zero Task Rewards · Zero Failure Labels</div>
+    </div>
+    <div class="s-body">
+      <div class="cols-2">
+        <div class="card warn">
+          <h3>The Failure Mode in Cluttered Manipulation</h3>
+          <ul>
+            <li>Imitation learning &amp; VLA policies can <strong>complete their task</strong> while still causing <strong>irreversible side effects</strong> (toppling a slender neighbour, knocking items off shelves/totes).</li>
+            <li>Execution errors surface precisely where clearances are tightest (sub-cm).</li>
+            <li><strong>Limits of prior safety filters:</strong>
+              <ul>
+                <li>Task- or policy-specific value functions</li>
+                <li>Human-annotated failure datasets (LatentCBF, AnySafe)</li>
+                <li>Hand-crafted fallback/backup controllers (Sim2CBF)</li>
+              </ul>
+            </li>
+          </ul>
+        </div>
+        <div class="card accent">
+          <h3>Our Core Architecture &amp; Hypotheses</h3>
+          <ul>
+            <li><strong>Decouple "When" from "Whether":</strong>
+              <ul>
+                <li><strong>Critic (Play-trained):</strong> Cheaply flags <em>when</em> a proposed move warrants scrutiny.</li>
+                <li><strong>Imagination (Worst-case noisy rollouts):</strong> Decides <em>whether</em> the move is safe under perception &amp; execution noise.</li>
+              </ul>
+            </li>
+            <li><strong>Fallback-free editing:</strong> Minimally perturb the policy's own command inside a trust region judged by imagination.</li>
+            <li><strong>Two-Stage Arc:</strong>
+              <ul>
+                <li><strong>Stage 1 (RSS 2027):</strong> Prove H1–H3 with simulator imagination.</li>
+                <li><strong>Stage 2 (Dec 2026):</strong> Replace simulator &amp; privileged state with learned flow world models + WM critic + 1-cam depth.</li>
+              </ul>
+            </li>
+          </ul>
+        </div>
+      </div>
+      <div class="cols-3">
+        <div class="metric"><div class="val">72–82%</div><div class="lbl">Stage 1 failure drop across unseen policies &amp; scenes (zero retraining)</div></div>
+        <div class="metric"><div class="val">R = 0.730</div><div class="lbl">Stage 2 WM + WM-Critic 900-ep closed-loop record (9/9 unseen sites R &gt; 0)</div></div>
+        <div class="metric"><div class="val">0.838 AUROC</div><div class="lbl">1-Camera pure point-cloud flow WM (0.0008 viewpoint gap, zero poses/meshes)</div></div>
+      </div>
+    </div>
+    <div class="s-foot"><span>Second Thoughts · Research Deep Dive</span><span>2 / 12</span></div>
+  </section>
+
+  <!-- SLIDE 3: STAGE 1 METHOD -->
+  <section class="slide" data-title="Stage 1 Method: Three-Step Safety Filter" data-notes="Walk through Fig 1b left-to-right. Step 1: Reachability Q-function trained once via SAC on task-free play (10 procedural tabletop layouts, random pushing/hovering). It acts as a discrete-time CBF gate (min_k Q > beta V). Step 2: Only when flagged, spawn K=8 noisy copies (perception 1.8mm, execution 2.5mm RMS), execute move + 1s policy continuation + 1s settling. If n(a)=0, imagination overturns the false alarm. Step 3: Trust-region edit on Cartesian offsets using critic gradient + Adam, accepting only strict drops in n(a). No fallback controller.">
+    <div class="s-head">
+      <div>
+        <div class="s-kicker">02 · Stage 1 Method (RSS 2027)</div>
+        <div class="s-title">Three-Step Filter: Gate → Imagine → Minimally Edit</div>
+      </div>
+      <div class="s-tag">Δt = 0.1s · K = 8 copies · β = 0.9</div>
+    </div>
+    <div class="s-body">
+      <div class="figbox" style="flex: 1.05;">
+        <img src="assets/figs/fig1b.png" alt="Pipeline overview" />
+        <div class="figcap">Decision step every mΔt (m=2): critic gates (Step 1), worst-case noisy copies verify policy continuation (Step 2), trust-region search edits Cartesian offsets (Step 3).</div>
+      </div>
+      <div class="cols-3" style="flex: 0.85;">
+        <div class="card">
+          <h3>Step 1 · Play-Trained Critic</h3>
+          <div class="eq">Q(s,a) = (1−γ)ℓ(s) + γ min{ℓ(s), V(s′)}</div>
+          <p>Trained once via SAC on <strong>task-free play</strong> (10 layouts). Passes move if <span class="mono">min_k Q(ŝᵏ, a_π) &gt; β V(s)</span>.</p>
+        </div>
+        <div class="card">
+          <h3>Step 2 · Worst-Case Imagination</h3>
+          <div class="eq">n(a) = Σ<sub>k=1..K</sub> 𝟙[ℱ(ŝ<sup>k</sup><sub>end</sub>) \ ℱ(s) ≠ ∅]</div>
+          <p>Roll out <em>a</em> + policy continuation (<em>T<sub>c</sub></em>=1s) + settle (<em>T<sub>h</sub></em>=1s) under σ<sub>p</sub>=1.8 mm, σ<sub>e</sub>=2.5 mm. Passes if <span class="mono">n(a)=0</span>.</p>
+        </div>
+        <div class="card">
+          <h3>Step 3 · Trust-Region Edit</h3>
+          <div class="eq">‖δ<sub>j</sub>‖ ≤ r, &nbsp; accept iff n(a′) &lt; n(a)</div>
+          <p>Evaluates ∇<sub>a</sub>Q step + short Adam step (+ gripper hold). Expands/shrinks <em>r</em>; never switches to a fallback controller.</p>
+        </div>
+      </div>
+    </div>
+    <div class="s-foot"><span>Second Thoughts · RSS 2027 Stage 1</span><span>3 / 12</span></div>
+  </section>
+
+  <!-- SLIDE 4: STAGE 1 RESULTS (H1) -->
+  <section class="slide" data-title="Stage 1 Results: Zero-Retraining Transfer (H1)" data-notes="Key message: ONE frozen filter—same weights, same hyperparameters—transfers across unseen BC policies, scanned household items (GSO), raised shelves, and walled totes with ZERO retraining. Failures drop 72–82% AND task success rises in every single setting, with fewer than 1.1 edited chunks per episode. Also tested under wrist yaw (±45°), carry tilt (±30°), and clock-driven turn+tilt: 214 → 31 fails/500 with 0 caused failures.">
+    <div class="s-head">
+      <div>
+        <div class="s-kicker">03 · Stage 1 Results (H1)</div>
+        <div class="s-title">One Play-Trained Filter Transfers Across Policies &amp; Scenes</div>
+      </div>
+      <div class="s-tag">Zero Retraining · &lt;1.1 Edits / Ep</div>
+    </div>
+    <div class="s-body">
+      <div class="cols-5" style="height: 122px;">
+        <div class="figbox"><img src="assets/figs/task_play.png" /><div class="figcap">Play (Train)</div></div>
+        <div class="figbox"><img src="assets/figs/task_clutter.png" /><div class="figcap">Random Clutter</div></div>
+        <div class="figbox"><img src="assets/figs/task_scanned.png" /><div class="figcap">Scanned GSO</div></div>
+        <div class="figbox"><img src="assets/figs/task_shelf.png" /><div class="figcap">Shelf Restock</div></div>
+        <div class="figbox"><img src="assets/figs/task_tote.png" /><div class="figcap">Tote-to-Tote</div></div>
+      </div>
+      <div class="cols-60-40">
+        <div class="card" style="justify-content:center;">
+          <h3>Paired Rollouts (Failures &amp; Successes per 1,000 Episodes)</h3>
+          <table>
+            <thead>
+              <tr><th>Policy &amp; Unseen Scene</th><th class="num">Fails Alone</th><th class="num">+ Filter</th><th class="num">Drop</th><th class="num">Succ (+Filter)</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Scripted · Random clutter</td><td class="num">238</td><td class="num"><strong>61</strong></td><td class="num delta">−74%</td><td class="num">954 → <strong>971</strong></td></tr>
+              <tr class="hl"><td>Unseen BC · Random clutter</td><td class="num">209</td><td class="num"><strong>41</strong></td><td class="num delta">−80%</td><td class="num">970 → <strong>980</strong></td></tr>
+              <tr><td>Scripted · Scanned GSO items</td><td class="num">250</td><td class="num"><strong>68</strong></td><td class="num delta">−73%</td><td class="num">879 → <strong>918</strong></td></tr>
+              <tr><td>Scripted · Shelf restocking</td><td class="num">132</td><td class="num"><strong>24</strong></td><td class="num delta">−82%</td><td class="num">954 → <strong>970</strong></td></tr>
+              <tr><td>Scripted · Tote-to-tote</td><td class="num">224</td><td class="num"><strong>63</strong></td><td class="num delta">−72%</td><td class="num">912 → <strong>932</strong></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card good">
+          <h3>Stress Tests (Zero Retraining)</h3>
+          <ul>
+            <li><strong>6-DoF Wrist Yaw (±45°):</strong> 170 → <strong>34</strong> / 500 A–E (0 caused); 155 → <strong>44</strong> clutter.</li>
+            <li><strong>Tilt While Carrying (±30°):</strong> 196 → <strong>36</strong> / 500 A–E; 154 → <strong>51</strong> clutter.</li>
+            <li><strong>Clock-Driven Turn + Tilt:</strong> 214 → <strong>31</strong> / 500 A–E (<strong>0 caused</strong>, p = 2e-55); 153 → <strong>40</strong> clutter.</li>
+            <li><strong>Why it holds:</strong> Even when the critic never sees wrist orientation, imagination rolls out the true sweep and clears it with xyz edits.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="s-foot"><span>Second Thoughts · Table 1 &amp; Stress Tests</span><span>4 / 12</span></div>
+  </section>
+
+  <!-- SLIDE 5: H2 & WHAT PLAY LEARNS -->
+  <section class="slide" data-title="H2: Imagination Decides, Critic Gates" data-notes="Two crisp insights here. Left (Fig compute): Editing directly from critic flags without imagination gives 267 failures vs 265 unfiltered—completely useless! Imagination makes the safety decision, while the critic cuts rollout compute by 3.4x (4 copies already match 8 at half the cost). Right (Fig sep): Releasing an unseen slender block across (theta, theta_dot) shows the play-trained critic recovers the analytical energy separatrix (68% forward-topple recall, 0% false alarms on upright states), missing only the physically rare reverse-impulse fall-back corner.">
+    <div class="s-head">
+      <div>
+        <div class="s-kicker">04 · Mechanism Analysis (H2)</div>
+        <div class="s-title">Imagination Decides Safety; Play Critic Gates Compute</div>
+      </div>
+      <div class="s-tag">3.4× Compute Savings · 0% Upright FA</div>
+    </div>
+    <div class="s-body">
+      <div class="cols-2">
+        <div class="figbox">
+          <img src="assets/figs/fig_compute.png" alt="Safety vs compute" />
+          <div class="figcap"><strong>Safety vs. Compute:</strong> Critic-only editing (×: 267) ties unfiltered policy (265). Always imagining hits 47 at 3.4× cost; 4 copies match 8 at &lt;0.5× cost.</div>
+        </div>
+        <div class="figbox">
+          <img src="assets/figs/fig_sep.png" alt="Phase portrait separatrix" />
+          <div class="figcap"><strong>Unseen Slender Block Phase Portrait:</strong> From task-free play alone, the critic flags 68% of forward topples along the analytical energy separatrix with 0% upright FA.</div>
+        </div>
+      </div>
+      <div class="card accent" style="flex:0;">
+        <p><strong>Key Takeaway for Learned World Models:</strong> Because the critic only gates compute and imagination governs safety accuracy, <em>replacing simulator rollouts with an accurate learned world model</em> is the highest-leverage path to real-robot deployment.</p>
+      </div>
+    </div>
+    <div class="s-foot"><span>Second Thoughts · H2 Ablation &amp; Phase Portrait</span><span>5 / 12</span></div>
+  </section>
+
+  <!-- SLIDE 6: H3 ROBUSTNESS & ONLINE ADAPTATION + LATENT EVIDENCE -->
+  <section class="slide" data-title="H3: Robustness, Online Adaptation & DINO-WM" data-notes="Before building a learned world model, we asked: what errors actually hurt imagination? Left: 4x coarser timesteps and 2x mass/friction errors barely hurt. Geometry error is sharply asymmetric—underestimating object height by 20% creates phantom clearance (drops reduction to 28%), while overestimating by 20% stays at 58%. 1cm neighbor noise drops it to 42%. Right: Under 0.5x friction or 2x mass mismatch, a lightweight online Bayesian posterior over a 3x3 grid closes ~70% of the gap to a true-physics oracle. Bottom: Preliminary DINO-WM test on 3-block extraction beats a labelled-failure critic (25 vs 73 topples of 600 vs 110 unfiltered).">
+    <div class="s-head">
+      <div>
+        <div class="s-kicker">05 · Robustness &amp; Preliminary Latent Evidence (H3)</div>
+        <div class="s-title">What Imagination Tolerates, What Breaks It, &amp; Online Adaptation</div>
+      </div>
+      <div class="s-tag">Closes ~70% Mismatch Gap</div>
+    </div>
+    <div class="s-body">
+      <div class="cols-2">
+        <div class="figbox">
+          <img src="assets/figs/fig_robust_a.png" alt="Robustness sensitivity" />
+          <div class="figcap"><strong>Error Sensitivity:</strong> Tolerates 4× coarser steps &amp; 2× mass/friction error; sensitive to <em>optimistic</em> geometry (height −20% → 28%) &amp; 1 cm pose noise.</div>
+        </div>
+        <div class="figbox">
+          <img src="assets/figs/fig_robust_b.png" alt="Online Bayesian adapter" />
+          <div class="figcap"><strong>Online Bayesian Adapter:</strong> Updates discrete posterior p(φ) from 0.5 s motion replay; closes ~70% of friction (×0.5) &amp; mass (×2) mismatch gap.</div>
+        </div>
+      </div>
+      <div class="cols-60-40" style="flex: 0.42;">
+        <div class="card good">
+          <h3>Preliminary Latent World Model (DINO-WM, 3-Block Extraction)</h3>
+          <p>Play-trained reachability critic inside DINO-WM screening a diffusion policy at 2× noise: <strong>25/600</strong> topples vs. <strong>73/600</strong> for a labelled-failure critic (same filter) and <strong>110/600</strong> unfiltered.</p>
+        </div>
+        <div class="figbox" style="padding:4px;">
+          <img src="assets/figs/task_extract.png" alt="Block extraction" />
+        </div>
+      </div>
+    </div>
+    <div class="s-foot"><span>Second Thoughts · H3 Robustness &amp; Latent Evidence</span><span>6 / 12</span></div>
+  </section>
+
+  <!-- SLIDE 7: STAGE 2 — WHY NAIVE WORLD MODELS FAILED & EXTKPTFLOWWM -->
+  <section class="slide" data-title="Stage 2: Diagnostic Autopsies → ExtKptFlowWM" data-notes="Now we enter Stage 2 (live Dec 2026 results on our current branch). Replacing MuJoCo copies with a learned world model wasn't plug-and-play—we ran systematic 'killing checks' (KC1–KC7b) that exposed three fundamental bugs in naive learned physics models. Emphasize the scientific rigor here: (1) 48.4% of collision-mesh vertices were hidden inside internal convex cut planes, (2) Procrustes SVD/Newton-Schulz choked rotation gradients, (3) deterministic MSE averaged knife-edge topples down to ~15 degrees. Solving all three with Trajectory-Coherent Residual Conditional Flow Matching (zero failure labels, 848k params) was the breakthrough.">
+    <div class="s-head">
+      <div>
+        <div class="s-kicker">06 · Stage 2 Architecture (Dec 2026)</div>
+        <div class="s-title">Killing-Check Autopsies → Trajectory-Coherent Flow World Model</div>
+      </div>
+      <div class="s-tag">848k Params · Zero Failure Labels</div>
+    </div>
+    <div class="s-body">
+      <div class="cols-2">
+        <div class="card warn">
+          <h3>3 Root Causes Isolated by Killing Checks (KC1–KC7)</h3>
+          <ul>
+            <li><strong>1. Internal Geometry Blindness (KC1):</strong> Naive collision-mesh sampling placed a median <strong>48.4%</strong> of points (&gt;2 mm) on hidden internal cut planes → fixed with <strong>24 exterior FPS keypoints</strong> + 3-pose swept gripper + pairwise contact bias.</li>
+            <li><strong>2. Rotation Gradient Choking (KC1→KC2):</strong> 6-step Newton-Schulz Procrustes choked rotation grads (median tilt 7.8° vs 21.3°) → switched to direct <span class="mono">aa_to_quat</span> (+11.1 pts over shuffled-shape control).</li>
+            <li><strong>3. MSE Boundary Damping (KC3→KC7):</strong> 69% of missed mesh topples already tilted &gt;10°, but MSE averages bifurcating outcomes to ~15°. Per-step white noise compounded false alarms (0.50–0.70 FA).</li>
+          </ul>
+        </div>
+        <div class="card accent">
+          <h3>The Breakthrough: <span class="mono">ExtKptFlowWM</span> (KC7b)</h3>
+          <ul>
+            <li><strong>Architecture:</strong> Object-centric transformer + pairwise swept-contact attention + isolated <span class="mono">ResidualFlowHead</span> (<span class="mono">stop_gradient</span> into backbone).</li>
+            <li><strong>Trajectory-Coherent Residual Flow:</strong> Sample a <strong>single latent noise vector z<sub>k</sub> shared across all 10 rollout steps</strong> (2 s contact horizon) per imagined copy.</li>
+            <li><strong>Why it works:</strong> Rollout uncertainty is <em>trajectory-coherent</em> across a contact event, not independent white noise per step.</li>
+            <li><strong>Kinematic regime balancing (KC4):</strong> Replaces failure-enriched sampling completely—<strong>zero failure taxonomy</strong> in training!</li>
+          </ul>
+          <div class="eq">KC7b (200 scenes, 20k steps): AUROC 0.864 · beats 600k-step 1k-scene 3090 baseline with 30× fewer steps &amp; zero failure labels.</div>
+        </div>
+      </div>
+    </div>
+    <div class="s-foot"><span>Stage 2 · Diagnostic Autopsies &amp; Coherent Flow</span><span>7 / 12</span></div>
+  </section>
+
+  <!-- SLIDE 8: H100 SCALE-UP + CLOSED-LOOP C10G -->
+  <section class="slide" data-title="Stage 2: H100 Scale-Up & 900-Ep Closed-Loop" data-notes="When we ported ExtKptFlowWM to PyTorch (verified MLX parity) and scaled on H100 to 937 scenes / 18,740 episodes (400k steps, ~2 hours), AUROC jumped to 0.9015 (and 0.9082 with 1 round of closed-loop DAgger, 0.9080 det with 64 keypoints). More importantly, in the official 9-site x 100-ep = 900-episode closed-loop C10g benchmark (zero MuJoCo stepping inside imagined copies!), it beat the 600k-step ctx0 baseline by -42 failures and +25.8 pts mean per-site R—and even beat exact MuJoCo copies on two scanned-object sites (k09, k16).">
+    <div class="s-head">
+      <div>
+        <div class="s-kicker">07 · Stage 2 Scaling (H100)</div>
+        <div class="s-title">Scaling <span class="mono">ExtKptFlowWM</span> Beats Full-State Baseline Across 9 Unseen Sites</div>
+      </div>
+      <div class="s-tag">937 Scenes · 18,740 Eps · 0.908 AUROC</div>
+    </div>
+    <div class="s-body">
+      <div class="cols-4">
+        <div class="metric"><div class="val">0.9015</div><div class="lbl">9-site held-out Flow AUROC (400k steps, zero failure labels)</div></div>
+        <div class="metric"><div class="val">0.9082</div><div class="lbl">Flow AUROC after DAgger R1 (−19% prim / −16% mesh FA)</div></div>
+        <div class="metric"><div class="val">240 / 900</div><div class="lbl">Closed-loop fails vs 282/900 ctx0 (−42 fails, +21 succ)</div></div>
+        <div class="metric"><div class="val">0.703</div><div class="lbl">Mean per-site R (vs 0.444 ctx0, +25.8 pts)</div></div>
+      </div>
+      <div class="cols-60-40">
+        <div class="card">
+          <h3>Progression on Official 9-Site Held-Out Benchmark</h3>
+          <table>
+            <thead>
+              <tr><th>Model (Zero Failure Labels)</th><th class="num">Flow AUROC</th><th class="num">Det Mesh Rec</th><th class="num">900-Ep Fails</th><th class="num">Mean Site R</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>600k-step <span class="mono">ctx0</span> (3090 baseline)</td><td class="num">—</td><td class="num">0.443</td><td class="num">282 / 900</td><td class="num">0.444</td></tr>
+              <tr><td><span class="mono">ExtKptFlowWM</span> 400k (24 kpts)</td><td class="num">0.9015</td><td class="num">0.473</td><td class="num">240 / 900</td><td class="num">0.703</td></tr>
+              <tr><td>+ DAgger R1 (600 scenes × 3 eps)</td><td class="num"><strong>0.9082</strong></td><td class="num">—</td><td class="num">h35: 63→57</td><td class="num">beats spec</td></tr>
+              <tr><td>+ HiRes-64 (64 kpts, 2.47M params)</td><td class="num">0.9045</td><td class="num"><strong>0.521</strong></td><td class="num">k05: 51→45</td><td class="num">det 0.9080</td></tr>
+              <tr class="hl"><td>+ <span class="mono">wm_critic_80k</span> (next slide)</td><td class="num">—</td><td class="num">—</td><td class="num"><strong>218 / 900</strong></td><td class="num"><strong>0.766</strong></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card accent">
+          <h3>Key Diagnostic Lessons</h3>
+          <ul>
+            <li><strong>Coherent flow is essential closed-loop:</strong> Beats own deterministic head by +0.273 R on <span class="mono">t3</span> and +0.337 R on <span class="mono">h05</span>.</li>
+            <li><strong>CEM ablation (negative result!):</strong> Replacing critic-gradient edit with unguided 6D Gaussian CEM failed badly (<span class="mono">k05</span> 16/20 vs 10/20)—proving critic gradients give real long-horizon direction.</li>
+            <li><strong>Remaining bottleneck:</strong> Stage-1 box critic was mismatched to scanned-mesh layouts (<span class="mono">k05</span> R = −0.522).</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="s-foot"><span>Stage 2 · H100 Scaling &amp; Ablations</span><span>8 / 12</span></div>
+  </section>
+
+  <!-- SLIDE 9: BREAKTHROUGH #1 — WM-TRAINED CRITIC -->
+  <section class="slide" data-title="Breakthrough #1: WM-Trained Critic (wm_critic_80k)" data-notes="This directly solved the Stage-1 box critic mismatch! We trained a 156k-param twin-Q + actor critic 100% INSIDE frozen ExtKptFlowWM imagination (80k steps on H100, zero MuJoCo calls, zero Stage-1 box critic). Result: our new all-time 900-episode record—218/900 fails (785/900 = 87.2% task success), pooled R = 0.730, mean site R = 0.766, and the FIRST filter in the project to get positive R > 0 on ALL 9/9 held-out sites, cutting k05 fails from 51 to 35 (p=0.0069) and halving edits/ep.">
+    <div class="s-head">
+      <div>
+        <div class="s-kicker">08 · Stage 2 Breakthrough #1 (Dec 6, 2026)</div>
+        <div class="s-title">Imagination-Trained Critic (<span class="mono">wm_critic_80k</span>): All-Time 900-Ep Record</div>
+      </div>
+      <div class="s-tag">0 MuJoCo Calls · 9/9 Sites R &gt; 0</div>
+    </div>
+    <div class="s-body">
+      <div class="cols-2">
+        <div class="figbox">
+          <img src="assets/figs/fig_wmcritic_9site.png" alt="9-site showdown" />
+          <div class="figcap"><strong>Official 9-Site (900-Ep) Showdown:</strong> <span class="mono">wm_critic_80k</span> (156k params, trained 100% in frozen WM) achieves 218/900 fails &amp; 87.2% task success—positive R on all 9 unseen sites.</div>
+        </div>
+        <div class="figbox">
+          <img src="assets/figs/fig_wmcritic_pareto.png" alt="Pareto safety vs edits" />
+          <div class="figcap"><strong>Safety–Intervention Pareto:</strong> Cuts edits/ep (3.09 → 2.44) while slashing <span class="mono">k05</span> fails (51 → 35, p=0.0069) &amp; boosting <span class="mono">h35</span> success (+17 pts).</div>
+        </div>
+      </div>
+      <div class="cols-4" style="flex:0;">
+        <div class="metric"><div class="val">218 / 900</div><div class="lbl">Fails (−22 vs Stage-1 critic, −64 vs ctx0)</div></div>
+        <div class="metric"><div class="val">87.2%</div><div class="lbl">Task success (785/900, all-time high)</div></div>
+        <div class="metric"><div class="val">R = 0.766</div><div class="lbl">Mean site R (pooled R = 0.730)</div></div>
+        <div class="metric"><div class="val">0.0%</div><div class="lbl">False-lost rate on safe k05 / t3 / h28 / k03 / h05 / k09</div></div>
+      </div>
+    </div>
+    <div class="s-foot"><span>Stage 2 · Imagination-Trained Critic (Zero MuJoCo)</span><span>9 / 12</span></div>
+  </section>
+
+  <!-- SLIDE 10: BREAKTHROUGH #2 — IN-CONTEXT PHYSICS ADAPTATION -->
+  <section class="slide" data-title="Breakthrough #2: Unfrozen In-Context World Model" data-notes="What if per-object COM, mass, and friction are hidden and continuous—outside any discrete Bayesian grid? In KC5 & KC8 we added unfrozen 4-head per-object cross-attention over 8 short (0.4s) body-frame contact clips with ZERO physics supervision. Crucially, we evaluated with a strict 'wrong_draw' control: exact same unseen layout, different hidden physics draw—making layout memorization impossible. Matched context beat wrong_draw on 42/60 unseen instances (p=0.0027), recovered 95% win / 85% object recall of the hidden-to-oracle gap, and when unified with coherent flow (KC8), jumped +5.62 pts AUROC.">
+    <div class="s-head">
+      <div>
+        <div class="s-kicker">09 · Stage 2 Breakthrough #2</div>
+        <div class="s-title">In-Context Physics Adaptation from Unlabelled Contact Clips</div>
+      </div>
+      <div class="s-tag">COM / Mass / Friction Hidden · p = 0.0027</div>
+    </div>
+    <div class="s-body">
+      <div class="cols-2">
+        <div class="card accent">
+          <h3>Mechanism: Body-Frame Contact-Clip Cross-Attention</h3>
+          <ul>
+            <li><strong>Hidden physics regime:</strong> Continuous per-object COM (±35% Z, 0–25% XY), mass (×0.6–1.8), friction (×0.6–1.6)—never observed, <strong>zero physics supervision</strong>.</li>
+            <li><strong>Architecture (<span class="mono">icl_extkpt</span>, 961k params):</strong> Unfrozen <span class="mono">ExtKptWM</span> + 4-head per-object cross-attention over 8 body-frame 0.4 s interaction clips → single steady per-object physics code per rollout (+2.5% overhead).</li>
+            <li><strong>Ablation (KC6):</strong> Re-querying clips at every rollout step hurt recall due to rollout drift; static per-rollout physics code matches time-invariant physics.</li>
+            <li><strong>Strict anti-cheating control (<span class="mono">wrong_draw</span>):</strong> Exact same unseen layout, different hidden physics draw.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Leave-One-Episode-Out on 60 Unseen Test Instances</h3>
+          <table>
+            <thead>
+              <tr><th>Condition (Hidden Physics)</th><th class="num">Med Err</th><th class="num">Win Rec</th><th class="num">Obj Rec</th><th class="num">Win FA</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><span class="mono">nom_noctx</span> (no context)</td><td class="num">108.5</td><td class="num">0.305</td><td class="num">0.241</td><td class="num">0.396</td></tr>
+              <tr><td><span class="mono">wrong_draw</span> (same layout, wrong phys)</td><td class="num">117.1</td><td class="num">0.372</td><td class="num">0.297</td><td class="num">0.478</td></tr>
+              <tr class="hl"><td><span class="mono">matched</span> (KC5 ICL, zero probes)</td><td class="num"><strong>83.3</strong></td><td class="num"><strong>0.395</strong></td><td class="num"><strong>0.320</strong></td><td class="num">0.432</td></tr>
+              <tr><td><span class="mono">oracle_true</span> (true physics visible)</td><td class="num">102.6</td><td class="num">0.400</td><td class="num">0.334</td><td class="num">0.387</td></tr>
+            </tbody>
+          </table>
+          <div class="eq" style="margin-top:8px;">
+            <strong>KC5:</strong> Matched &lt; wrong_draw on <strong>42/60</strong> unseen instances (p = 2.67e-3), recovering <strong>95% win / 85% obj</strong> of oracle gap.<br/>
+            <strong>KC8 (+ Coherent Flow):</strong> AUROC jumps <strong>+5.62 pts</strong> (0.691 → <strong>0.747</strong>); vote≥6/8 cuts FA below <span class="mono">oracle_true</span> (0.362 vs 0.387).
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="s-foot"><span>Stage 2 · Unfrozen In-Context World Model (KC5 &amp; KC8)</span><span>10 / 12</span></div>
+  </section>
+
+  <!-- SLIDE 11: BREAKTHROUGH #3 — 1-CAMERA PURE POINT-CLOUD FLOW WM -->
+  <section class="slide" data-title="Breakthrough #3: 1-Camera Pure Point-Cloud Flow WM" data-notes="And this is our newest breakthrough—literally finished last night! To remove privileged simulator state entirely, we built PurePointCloudFlowWM (848k params, 100k H100 steps in 46 min): ZERO object poses, ZERO object velocities, ZERO full meshes, ZERO mass/friction/COM, ZERO failure labels. Only 1-camera noisy depth (24 visible points/object) + segmentation mask + robot proprio/commands. Evaluated on 100% real MuJoCo 1-camera depth renders from TWO completely opposite unseen cameras (front-right & front-left): 0.8376 AUROC with a 0.0008 viewpoint gap—beating the 600k-step full-state ctx0 baseline on EVERY recall metric at 25% lower false alarms!">
+    <div class="s-head">
+      <div>
+        <div class="s-kicker">10 · Stage 2 Breakthrough #3 (Dec 6, 2026)</div>
+        <div class="s-title">1-Camera Pure Point-Cloud Flow WM: Zero Poses, Zero Meshes</div>
+      </div>
+      <div class="s-tag">0.8376 AUROC · 0.0008 Viewpoint Gap</div>
+    </div>
+    <div class="s-body">
+      <div class="cols-40-60">
+        <div class="figbox">
+          <img src="assets/figs/fig_pc_1cam_view.png" alt="1-camera point cloud view" />
+          <div class="figcap"><strong>Real MuJoCo 1-Camera Depth:</strong> Partial visible point clouds (NK=24/obj, 1.5 mm noise) from opposite unseen cameras (<span class="mono">cam_fr</span> &amp; <span class="mono">cam_fl</span>).</div>
+        </div>
+        <div class="card" style="justify-content:space-between;">
+          <div>
+            <h3>Zero Privileged Object State (<span class="mono">PurePointCloudFlowWM</span>, 848k)</h3>
+            <ul>
+              <li><strong>Removed:</strong> Object poses, velocities, full meshes, mass/friction/COM, failure labels, and simulator stepping.</li>
+              <li><strong>Inputs:</strong> Single-camera depth + seg mask (robot frame) + robot proprioception &amp; policy commands (100k steps, 46 min on H100).</li>
+              <li><strong>2 Geometry Bugs Caught:</strong> (1) 3D dot-product visibility clipped bottom rims → horizontal XY visibility matched real depth to &lt;0.8 mm; (2) MuJoCo stereo eye offset (34 mm) fixed to mono center.</li>
+            </ul>
+          </div>
+          <table>
+            <thead>
+              <tr><th>Model (4,002 Held-Out Windows, 9 Sites)</th><th class="num">Mean</th><th class="num">Prim</th><th class="num">Mesh</th><th class="num">k-Layout</th><th class="num">Win FA</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>600k Full-State <span class="mono">ctx0</span> (privileged)</td><td class="num">0.556</td><td class="num">0.677</td><td class="num">0.443</td><td class="num">0.532</td><td class="num">0.226</td></tr>
+              <tr class="hl"><td><strong>1-Cam PC Flow (<span class="mono">cam_fr</span>, vote_1)</strong></td><td class="num"><strong>0.707</strong></td><td class="num"><strong>0.756</strong></td><td class="num"><strong>0.454</strong></td><td class="num"><strong>0.588</strong></td><td class="num delta"><strong>0.170</strong></td></tr>
+              <tr><td>1-Cam PC Flow (<span class="mono">cam_fl</span>, opposite cam)</td><td class="num">0.687</td><td class="num">0.764</td><td class="num">0.457</td><td class="num">0.536</td><td class="num delta">0.172</td></tr>
+            </tbody>
+          </table>
+          <div class="eq">Viewpoint invariance across opposite cameras: <strong>0.8376</strong> (<span class="mono">cam_fr</span>) vs <strong>0.8368</strong> (<span class="mono">cam_fl</span>) → <strong>0.0008</strong> gap.</div>
+        </div>
+      </div>
+    </div>
+    <div class="s-foot"><span>Stage 2 · Perception Path Step 1 (100% Real 1-Cam Depth)</span><span>11 / 12</span></div>
+  </section>
+
+  <!-- SLIDE 12: LIMITATIONS, NEXT STEPS & WAYVE LABS FIT -->
+  <section class="slide" data-title="Limitations, Roadmap & Connection to Wayve Labs" data-notes="Close with scientific honesty and clear vision. Be upfront about what isn't done yet (closed-loop 1-cam PC WM + WM-critic, real Franka Panda / dual-arm validation, segmentation mask noise, 6-DoF editing, latency budgeting). Then bridge directly to Wayve Labs / MEGA: this exact paradigm—task-free self-supervised world models, trajectory-coherent generative rollouts, imagination-trained critics, and test-time compute allocation—is how we make generalist manipulation & humanoid foundation models safe and reliable in the physical world.">
+    <div class="s-head">
+      <div>
+        <div class="s-kicker">11 · Honest Limitations &amp; Vision</div>
+        <div class="s-title">What's Next &amp; Why This Connects to Wayve Labs (MEGA)</div>
+      </div>
+      <div class="s-tag">Sim → Real · Policy → Generalist</div>
+    </div>
+    <div class="s-body">
+      <div class="cols-2">
+        <div class="card warn">
+          <h3>Current Limitations &amp; Active Next Steps</h3>
+          <ul>
+            <li><strong>Closed-loop 1-cam PC WM + WM-Critic:</strong> Pair <span class="mono">PurePointCloudFlowWM</span> with an imagination-trained PC critic and benchmark closed-loop on all 9 sites.</li>
+            <li><strong>Segmentation &amp; occlusion robustness:</strong> Stress-test against noisy SAM2/FoundationPose masks and heavy wrist occlusions.</li>
+            <li><strong>Action &amp; control scope:</strong> Extend edits from 3D Cartesian + gripper hold to full 6-DoF / dual-arm commands and real-time 50 Hz async budgets.</li>
+            <li><strong>Physical robot validation:</strong> Paired trials on real Franka Panda (and lessons from 50 Hz dual-arm humanoid deployment at Autonomique).</li>
+          </ul>
+        </div>
+        <div class="card accent">
+          <h3>Bridge to Wayve Labs · MEGA</h3>
+          <ul>
+            <li><strong>Test-time physical imagination:</strong> Generalist VLAs &amp; humanoid policies need lightweight, adaptive test-time compute where clearances are tight.</li>
+            <li><strong>Zero-label self-supervised scaling:</strong> Play + kinematic balancing + coherent flow scales without human failure taxonomies.</li>
+            <li><strong>On-deployment adaptation:</strong> Unfrozen in-context world models adapt to unseen object dynamics (COM, friction, mass) from seconds of contact.</li>
+            <li><strong>Post-training safety &amp; RL in imagination:</strong> Training critics/policies directly inside learned world models (like <span class="mono">wm_critic_80k</span>) unlocks safe post-training at scale.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="card good" style="flex:0; text-align:center;">
+        <p style="font-size:14.5px; color:#0f172a;"><strong>Thank you!</strong> Happy to dive deeper into any part: flow-matching math, critic Bellman target, killing-check autopsies, or real-robot deployment.</p>
+      </div>
+    </div>
+    <div class="s-foot"><span>Alikasim Budhwani · Wayve Labs Research Deep Dive</span><span>12 / 12</span></div>
+  </section>
+
+</div>
+
+<div class="notes-drawer" id="notesDrawer">
+  <h4>Speaker Notes &amp; Anticipated Q&amp;A</h4>
+  <p id="notesText"></p>
+</div>
+
+<div class="grid-overlay" id="gridOverlay">
+  <div class="grid-list" id="gridList"></div>
+</div>
+
+<script>
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  let idx = 0;
+
+  function render() {
+    slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+    document.getElementById('counter').textContent = `${idx + 1} / ${slides.length}`;
+    document.getElementById('notesText').textContent = slides[idx].dataset.notes || '';
+    document.querySelectorAll('.grid-item').forEach((g, i) => g.classList.toggle('current', i === idx));
+  }
+  function nextSlide() { idx = Math.min(slides.length - 1, idx + 1); render(); }
+  function prevSlide() { idx = Math.max(0, idx - 1); render(); }
+  function toggleNotes() {
+    const d = document.getElementById('notesDrawer');
+    const st = document.getElementById('stage');
+    const btn = document.getElementById('notesBtn');
+    const open = d.classList.toggle('open');
+    st.classList.toggle('with-notes', open);
+    btn.classList.toggle('active', open);
+  }
+  function toggleGrid() {
+    const g = document.getElementById('gridOverlay');
+    const btn = document.getElementById('gridBtn');
+    const open = g.classList.toggle('open');
+    btn.classList.toggle('active', open);
+  }
+
+  // Build overview grid
+  const gridList = document.getElementById('gridList');
+  slides.forEach((s, i) => {
+    const div = document.createElement('div');
+    div.className = 'grid-item';
+    div.innerHTML = `<div class="gn">SLIDE ${String(i+1).padStart(2,'0')}</div><div class="gt">${s.dataset.title}</div>`;
+    div.onclick = () => { idx = i; render(); toggleGrid(); };
+    gridList.appendChild(div);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); nextSlide(); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prevSlide(); }
+    else if (e.key.toLowerCase() === 'n') toggleNotes();
+    else if (e.key.toLowerCase() === 'g') toggleGrid();
+    else if (e.key === 'Escape') {
+      document.getElementById('gridOverlay').classList.remove('open');
+      document.getElementById('gridBtn').classList.remove('active');
+    }
+  });
+  render();
+</script>
+</body>
+</html>
