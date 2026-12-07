@@ -18,8 +18,12 @@ window.PREP_DATA = {
       a: "Never trust an offline metric or a single architecture assumption without diagnostic 'killing checks.' When we first replaced simulator copies with a learned world model, naive collision-mesh sampling hid 48% of points on internal cut planes, Procrustes rotation choked gradients, and MSE damped knife-edge topples to ~15°. Fixing those systematically—ending with trajectory-coherent residual flow matching and a 1-camera point-cloud model with 0.0008 viewpoint gap—taught me that representation geometry and temporally coherent uncertainty matter more than just throwing parameters at the problem."
     },
     {
-      q: "Where do you see yourself contributing most in the first 6 months on MEGA?",
-      a: "Sitting right at the bridge between research and real-world manipulation: training and evaluating generalizable manipulation policies or world models (flow/diffusion/VLA post-training, imagination-trained critics) AND closing the loop on real dual-arm/humanoid hardware, teleop/eval pipelines, and 50 Hz inference so research ideas get validated on physical robots fast."
+      q: "Where do you see yourself contributing most in the first 6 months as a founding Roboticist on MEGA?",
+      a: "Building the physical foundation and feedback loop that lets MEGA's researchers iterate fast on real hardware in Sunnyvale: (1) bringing up and hardening dual-arm, dexterous-hand, mobile-manipulator, and humanoid rigs with clean hardware-agnostic adapters; (2) scaling low-latency teleoperation (VR/WebXR, SpaceMouse, leader-follower) and automated data-quality/calibration checks for the flywheel; (3) deploying VLA, imitation-learning, and RL policies at 50 Hz, tracing failures across hardware, software, and ML, and building rigorous real-world evals and regression tests."
+    },
+    {
+      q: "How do you handle 0→1 ambiguity when hardware, software, and the model are all changing at once?",
+      a: "By building clean abstraction boundaries and fast diagnostic 'killing checks.' At Autonomique I separated the production workflow from per-state policy strategies and hardware adapters so we could swap embodiments or policies without rewriting the cell. In my thesis, whenever a learned world model underperformed, I ran targeted autopsies (e.g., isolating hidden collision-mesh points or a 34 mm stereo camera offset) before touching architecture. That discipline keeps a 0→1 lab moving fast without drowning in mystery bugs."
     }
   ],
 
@@ -380,6 +384,72 @@ train_eps, val_eps = episodes[:90], episodes[90:]
 # 2. Proper BGR->RGB and HWC->CHW
 rgb = cv2.cvtColor(cv2_img, cv2.COLOR_BGR2RGB)
 img_t = torch.from_numpy(rgb).permute(2, 0, 1).contiguous().float() / 255.0`
+    },
+    {
+      id: "pt13",
+      title: "Action-Chunk Temporal Ensembling & Relative-Frame Delta Bug",
+      level: "Robotics/WM",
+      topic: "Policy Deployment (ACT / VLA)",
+      symptom: "Policy works in open-loop replay, but on the real robot at 50 Hz the arm drifts sideways whenever the wrist rotates 90° and jitters between chunks.",
+      code: `import torch
+
+# policy outputs delta_pos_eef in END-EFFECTOR frame: (H, 3)
+# current_pos_base: (3,), R_base_from_eef: (3, 3)
+def apply_action_chunk(current_pos_base, R_base_from_eef, delta_pos_eef):
+    # Bug 1: adding EEF-frame delta directly in base frame!
+    target_pos_base = current_pos_base + delta_pos_eef[0]
+    return target_pos_base
+
+# Bug 2: Temporal ensembling weights (k > 0 should weight OLDER or NEWER chunks?)
+def ensemble_actions(preds_list, k=0.01):
+    # preds_list: list of predicted actions for current timestep t, oldest first
+    weights = torch.exp(-k * torch.arange(len(preds_list), dtype=torch.float32))
+    # forgot to normalize weights!
+    stacked = torch.stack(preds_list, dim=0)
+    return (weights[:, None] * stacked).sum(dim=0)`,
+      hints: [
+        "Check the coordinate frame of `delta_pos_eef` vs `current_pos_base` (how do you rotate a vector from EEF frame into base frame?).",
+        "In `ensemble_actions`, what happens when you sum `weights * stacked` without dividing by `weights.sum()`?"
+      ],
+      explanation: "Two classic real-robot deployment bugs: (1) Adding an EEF-frame delta directly to a base-frame position ignores wrist rotation—you must rotate it via `R_base_from_eef @ delta_pos_eef[0]`. (2) Summing unnormalized exponential weights scales the action magnitude by the number of overlapping chunks (e.g., 10×!), causing violent saturation/jitter; always divide by `weights.sum()`.",
+      fix: `def apply_action_chunk(current_pos_base, R_base_from_eef, delta_pos_eef):
+    delta_base = R_base_from_eef @ delta_pos_eef[0]
+    return current_pos_base + delta_base
+
+def ensemble_actions(preds_list, k=0.01):
+    weights = torch.exp(-k * torch.arange(len(preds_list), dtype=torch.float32))
+    weights = weights / weights.sum()
+    stacked = torch.stack(preds_list, dim=0)
+    return (weights[:, None] * stacked).sum(dim=0)`
+    },
+    {
+      id: "pt14",
+      title: "Variable-Embodiment Token Padding Without Attention Mask",
+      level: "Robotics/WM",
+      topic: "Multi-Embodiment VLA",
+      symptom: "Cross-embodiment model trains fine on 14-DoF dual-arm data, but accuracy collapses on 7-DoF single-arm robots whose unused joint/camera tokens are zero-padded.",
+      code: `import torch
+import torch.nn as nn
+
+class EmbodimentEncoder(nn.Module):
+    def __init__(self, d=128):
+        super().__init__()
+        self.enc = nn.TransformerEncoderLayer(d_model=d, nhead=4, batch_first=True)
+
+    def forward(self, tokens, valid_mask):
+        # tokens: (B, N, D), valid_mask: (B, N) bool where True = valid token
+        h = self.enc(tokens)              # Bug 1: no key_padding_mask!
+        return h.mean(dim=1)              # Bug 2: averages over padded tokens!`,
+      hints: [
+        "Two bugs: (1) padded tokens participate in self-attention, and (2) `h.mean(dim=1)` divides by `N` instead of the number of valid tokens!",
+        "Remember PyTorch's convention: `src_key_padding_mask` expects `True` for PADDED (ignored) positions, which is `~valid_mask`."
+      ],
+      explanation: "(1) Without `src_key_padding_mask=~valid_mask`, valid robot tokens attend to zero-padded dummy tokens, corrupting representations for lower-DoF embodiments. (2) Taking `h.mean(dim=1)` averages in the padded outputs and shrinks the pooled vector norm by `valid_count / N`. Use masked mean pooling!",
+      fix: `def forward(self, tokens, valid_mask):
+    # PyTorch src_key_padding_mask: True = ignore/pad
+    h = self.enc(tokens, src_key_padding_mask=~valid_mask)
+    m = valid_mask.unsqueeze(-1).float()
+    return (h * m).sum(dim=1) / m.sum(dim=1).clamp(min=1.0)`
     }
   ],
 
@@ -581,6 +651,75 @@ img_t = torch.from_numpy(rgb).permute(2, 0, 1).contiguous().float() / 255.0`
           points: [
             "Did the new training mix dilute high-precision insertion demos with noisier data? Did action-chunk horizon or flow/diffusion sampling steps change?",
             "Add targeted failure-mode replay tests to the sim/shadow suite so this regression can never ship again."
+          ]
+        }
+      ]
+    },
+    {
+      id: "sd7",
+      title: "0→1 Hardware Bring-Up & Teleoperation Stack for a New Dual-Arm / Dexterous-Hand Platform",
+      tag: "Core JD Mandate · Robotics Breadth",
+      prompt: "A brand-new dual-arm platform with dexterous hands just arrived in the Sunnyvale lab. Design the 0→1 bring-up, calibration, teleoperation, and safety/validation pipeline to go from crates to clean ML training episodes.",
+      rubric: [
+        {
+          step: "1. Mechanical, Electrical & Low-Level Bring-Up",
+          points: [
+            "Power/E-stop chain verification, bus bring-up (CAN-FD / EtherCAT), real-time Linux kernel tuning (PREEMPT_RT), firmware & zero-offset homing.",
+            "Validate URDF/kinematics against physical tape-measure & FK/IK sanity checks; verify joint torque/velocity limits and self-collision spheres."
+          ]
+        },
+        {
+          step: "2. Sensing, Time-Sync & Calibration",
+          points: [
+            "Mount head + dual wrist RGB-D cameras; enforce hardware trigger or PTP clock sync so image-to-proprio skew is <5 ms.",
+            "Automated hand-eye calibration (eye-in-hand & eye-to-hand) with reprojection-error acceptance threshold (<1–2 mm) run as a pre-shift health check."
+          ]
+        },
+        {
+          step: "3. Low-Latency Teleoperation & Retargeting",
+          points: [
+            "VR (Meta Quest/WebXR) / leader-follower / glove retargeting for dexterous hands: solve IK with singularity damping, workspace clamping, and smooth velocity filters over CAN-FD at 50–100 Hz.",
+            "Operator ergonomics & live HUD (camera feed, joint-limit warnings, episode start/stop/discard pedal) to maximize demo throughput and cleanliness."
+          ]
+        },
+        {
+          step: "4. Hardware-in-the-Loop Validation & Regression Tests",
+          points: [
+            "Before collecting 1,000 demos, run automated bring-up acceptance tests: sine-wave tracking error RMS, dropped-frame rate, timestamp monotonicity, and 10-episode replay verification."
+          ]
+        }
+      ]
+    },
+    {
+      id: "sd8",
+      title: "Real-World Evaluation & Regression Testing Protocol for Robot Foundation Models",
+      tag: "Core JD Mandate · Experiment Design",
+      prompt: "Researchers on MEGA ship 5 new VLA/RL checkpoints a week. Design the real-world lab evaluation and regression testing system that reliably separates real progress from noise without burning all lab time.",
+      rubric: [
+        {
+          step: "1. Standardized Physical Benchmark & Reset Protocol",
+          points: [
+            "Define a small set of canonical tasks spanning manipulation primitives (pick-place, insertion, cluttered shelf/tote, bimanual handover) with laser-etched/fiducial initial-pose templates or randomized pose distributions.",
+            "Blind/interleaved A/B rollouts (alternate Checkpoint A and B on paired initial states) to cancel lighting, wear, and operator-reset drift."
+          ]
+        },
+        {
+          step: "2. Statistical Power & Stopping Rules",
+          points: [
+            "Compute minimum trial count (e.g., 20–30 paired trials per task) + McNemar/binomial significance so researchers don't overfit to 3-trial luck.",
+            "Report rich metrics: partial-stage completion, cycle time, irreversible side effects (topples/drops), and intervention counts—not just binary pass/fail."
+          ]
+        },
+        {
+          step: "3. Pre-Deployment Automated Gates (CI for Robots)",
+          points: [
+            "Gate every checkpoint before touching hardware: (a) ONNX/TensorRT 50 Hz latency & memory check on target GPU, (b) open-loop replay sanity on held-out real episodes, (c) MuJoCo/Isaac Sim safety/regression suite."
+          ]
+        },
+        {
+          step: "4. Failure Autopsy & Data Flywheel Close-Loop",
+          points: [
+            "Auto-upload synchronized episode videos + proprio/action logs with one-click failure tagging (perception, grasp slip, contact jam, OOD layout) straight back to researchers and teleop queues."
           ]
         }
       ]
